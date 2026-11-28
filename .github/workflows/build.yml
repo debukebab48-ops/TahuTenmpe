@@ -29,71 +29,17 @@ jobs:
           rustup target add aarch64-linux-android
           cargo install cargo-xdk
 
-      - name: Fetch, Debloat & Optimize rootfs.7z
+      - name: Fetch Prebuilt rootfs.7z & libloader.so from Official Release
         run: |
-          sudo apt-get update && sudo apt-get install -y p7zip-full
-          mkdir -p temp_apk temp_rootfs app/src/main/assets app/src/main/jniLibs/arm64-v8a
+          mkdir -p temp_apk app/src/main/assets app/src/main/jniLibs/arm64-v8a
           APK_URL="https://github.com/twoyi/twoyi/releases/download/0.5.4/twoyi_0.5.4-03211927-release.apk"
           echo "Downloading from: $APK_URL"
           curl -fL -o temp_apk/twoyi.apk "$APK_URL"
           unzip -q temp_apk/twoyi.apk -d temp_apk/extracted
-
-          # Ekstrak rootfs.7z beserta symlink relatif (-snld wajib untuk 7-Zip v24+)
-          7z x -snld temp_apk/extracted/assets/rootfs.7z -otemp_rootfs -y
-
-          # Hapus APK sistem AOSP yang membebani RAM & ukuran file (Debloat aman)
-          cd temp_rootfs/rootfs/system
-          rm -rf app/BasicDreams app/BookmarkProvider app/BuiltInPrintService \
-                 app/Calendar app/Camera2 app/DeskClock app/EasterEgg \
-                 app/Email app/ExactCalculator app/Exchange2 app/Gallery2 \
-                 app/HTMLViewer app/LiveWallpapersPicker app/Music \
-                 app/PhotoTable app/PicoTts app/PrintRecommendationService \
-                 app/PrintSpooler app/QuickSearchBox app/WallpaperBackup \
-                 priv-app/BackupRestoreConfirmation priv-app/BlockedNumberProvider \
-                 priv-app/CallLogBackup priv-app/CellBroadcastReceiver \
-                 priv-app/Contacts priv-app/ContactsProvider priv-app/Dialer \
-                 priv-app/EmergencyInfo priv-app/ManagedProvisioning \
-                 priv-app/MmsService priv-app/OneTimeInitializer \
-                 priv-app/SharedStorageBackup priv-app/StatementService \
-                 priv-app/TelephonyProvider priv-app/TeleService \
-                 priv-app/WallpaperCropper
-
-          # Suntikkan konfigurasi Ultra-Lite & GPU Mali langsung ke system/build.prop
-          cat << 'EOF' >> build.prop
-          
-          # === TWOYI CUSTOM LITE OPTIMIZATION ===
-          ro.config.low_ram=true
-          dalvik.vm.heapstartsize=4m
-          dalvik.vm.heapgrowthlimit=48m
-          dalvik.vm.heapsize=128m
-          dalvik.vm.heaptargetutilization=0.85
-          dalvik.vm.heapminfree=512k
-          dalvik.vm.heapmaxfree=2m
-          ro.sys.fw.bg_apps_limit=0
-          dalvik.vm.dex2oat-threads=1
-          dalvik.vm.boot-dex2oat-threads=1
-          debug.egl.hw=1
-          debug.sf.hw=1
-          persist.sys.ui.hw=1
-          debug.hwui.renderer=opengl
-          debug.sf.latch_unsignaled=1
-          windowsmgr.max_events_per_sec=90
-          ro.min_pointer_dur=8
-          EOF
-
-          cd ../../..
-
-          # Buka izin baca semua file agar 7z tidak kena Permission denied saat repack
-          chmod -R u+r temp_rootfs/rootfs
-
-          # Kompres ulang rootfs.7z dengan mempertahankan symlink (-snl) & kompresi cepat (-mx=5)
-          cd temp_rootfs
-          7z a -t7z -snl -mx=5 ../app/src/main/assets/rootfs.7z rootfs/
-          cd ..
-
+          cp temp_apk/extracted/assets/rootfs.7z app/src/main/assets/
           cp temp_apk/extracted/assets/rom.ini app/src/main/assets/ || true
           cp temp_apk/extracted/lib/arm64-v8a/libloader.so app/src/main/jniLibs/arm64-v8a/
-          rm -rf temp_apk temp_rootfs
+          rm -rf temp_apk
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
