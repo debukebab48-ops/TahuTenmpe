@@ -38,8 +38,8 @@ jobs:
           curl -fL -o temp_apk/twoyi.apk "$APK_URL"
           unzip -q temp_apk/twoyi.apk -d temp_apk/extracted
 
-          # Ekstrak rootfs.7z untuk dipangkas dan dioptimalkan
-          7z x temp_apk/extracted/assets/rootfs.7z -otemp_rootfs -y
+          # Ekstrak rootfs.7z beserta symlink relatif (-snld wajib untuk 7-Zip v24+)
+          7z x -snld temp_apk/extracted/assets/rootfs.7z -otemp_rootfs -y
 
           # Hapus APK sistem AOSP yang membebani RAM & ukuran file (Debloat aman)
           cd temp_rootfs/rootfs/system
@@ -84,9 +84,9 @@ jobs:
 
           cd ../../..
 
-          # Kompres ulang rootfs.7z dengan kompresi maksimal (-mx=9)
+          # Kompres ulang rootfs.7z dengan mempertahankan symlink (-snl) & kompresi cepat (-mx=5)
           cd temp_rootfs
-          7z a -t7z -mx=9 ../app/src/main/assets/rootfs.7z rootfs/
+          7z a -t7z -snl -mx=5 ../app/src/main/assets/rootfs.7z rootfs/
           cd ..
 
           cp temp_apk/extracted/assets/rom.ini app/src/main/assets/ || true
