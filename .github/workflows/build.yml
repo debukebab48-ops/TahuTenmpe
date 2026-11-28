@@ -29,14 +29,13 @@ jobs:
           rustup target add aarch64-linux-android
           cargo install cargo-xdk
 
-      - name: Fetch Prebuilt rootfs.7z & libloader.so from Official Release
+      - name: Fetch rom.ini & libloader.so Only (Skinny APK ~10MB)
         run: |
           mkdir -p temp_apk app/src/main/assets app/src/main/jniLibs/arm64-v8a
           APK_URL="https://github.com/twoyi/twoyi/releases/download/0.5.4/twoyi_0.5.4-03211927-release.apk"
           echo "Downloading from: $APK_URL"
           curl -fL -o temp_apk/twoyi.apk "$APK_URL"
           unzip -q temp_apk/twoyi.apk -d temp_apk/extracted
-          cp temp_apk/extracted/assets/rootfs.7z app/src/main/assets/
           cp temp_apk/extracted/assets/rom.ini app/src/main/assets/ || true
           cp temp_apk/extracted/lib/arm64-v8a/libloader.so app/src/main/jniLibs/arm64-v8a/
           rm -rf temp_apk
