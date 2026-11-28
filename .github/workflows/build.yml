@@ -74,6 +74,7 @@ jobs:
 
       - name: Build Debug APK
         run: |
+          gradle wrapper --gradle-version 7.4.2
           chmod +x gradlew
           ./gradlew assembleDebug
 
