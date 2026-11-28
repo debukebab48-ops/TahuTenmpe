@@ -88,6 +88,7 @@ public class Render2Activity extends Activity implements View.OnTouchListener {
             float xdpi = displayMetrics.xdpi * 0.75f;
             float ydpi = displayMetrics.ydpi * 0.75f;
 
+            io.twoyi.utils.FileLogger.log(getApplicationContext(), "Renderer.init: " + scaledW + "x" + scaledH + " @" + bestFps + "fps");
             Renderer.init(surface, RomManager.getLoaderPath(getApplicationContext()), xdpi, ydpi, (int) bestFps);
 
             Log.i(TAG, "surfaceCreated scaled: " + scaledW + "x" + scaledH + " @" + bestFps + "fps");
@@ -119,7 +120,8 @@ public class Render2Activity extends Activity implements View.OnTouchListener {
             return;
         }
 
-        // reset state
+        // reset state & aktifkan penangkap log ke /sdcard/Download/twoyi_runtime.log
+        io.twoyi.utils.FileLogger.init(getApplicationContext());
         TwoyiStatusManager.getInstance().reset();
 
         NavUtils.hideNavigation(getWindow());
@@ -222,6 +224,7 @@ public class Render2Activity extends Activity implements View.OnTouchListener {
                 }
 
                 if (!success) {
+                    io.twoyi.utils.FileLogger.log(getApplicationContext(), "BOOT_FAILED: Melewati batas waktu 35 detik (cek kmsg/log.txt)");
                     LogEvents.trackBootFailure(getApplicationContext());
 
                     runOnUiThread(() -> Toast.makeText(getApplicationContext(), R.string.boot_failed, Toast.LENGTH_SHORT).show());
