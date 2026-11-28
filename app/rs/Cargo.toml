@@ -33,6 +33,5 @@ uinput-sys = { git = 'https://github.com/tiann/rust-uinput-sys' }
 
 [profile.release]
 opt-level = 3
-lto = true
 codegen-units = 1
 strip = true
