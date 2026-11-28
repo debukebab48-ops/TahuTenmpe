@@ -93,7 +93,6 @@ public final class RomManager {
         properties.setProperty("dalvik.vm.boot-dex2oat-threads", "1");
 
         // Paksa rendering grafis dilempar ke GPU Mali & kurangi beban SurfaceFlinger
-        properties.setProperty("ro.hardware.egl", "mali");
         properties.setProperty("debug.egl.hw", "1");
         properties.setProperty("debug.sf.hw", "1");
         properties.setProperty("persist.sys.ui.hw", "1");
