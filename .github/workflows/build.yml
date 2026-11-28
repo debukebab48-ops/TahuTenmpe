@@ -1,0 +1,53 @@
+name: Build Twoyi Custom APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 11
+        uses: actions/setup-java@v4
+        with:
+          java-version: '11'
+          distribution: 'temurin'
+
+      - name: Set up Android SDK & NDK r21e
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-31 build-tools;30.0.3 ndk;21.4.7075529'
+
+      - name: Install Rust & cargo-xdk
+        run: |
+          rustup target add aarch64-linux-android
+          cargo install cargo-xdk
+
+      - name: Fetch Prebuilt rootfs.7z & libloader.so from Official Release
+        run: |
+          mkdir -p temp_apk app/src/main/assets app/src/main/jniLibs/arm64-v8a
+          curl -L -o temp_apk/twoyi.apk "https://github.com/twoyi/twoyi/releases/download/v0.5.4/twoyi-v0.5.4-release.apk"
+          unzip -q temp_apk/twoyi.apk -d temp_apk/extracted
+          cp temp_apk/extracted/assets/rootfs.7z app/src/main/assets/
+          cp temp_apk/extracted/assets/rom.ini app/src/main/assets/ || true
+          cp temp_apk/extracted/lib/arm64-v8a/libloader.so app/src/main/jniLibs/arm64-v8a/
+          rm -rf temp_apk
+
+      - name: Build Debug APK (Auto-Signed)
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_SDK_ROOT }}/ndk/21.4.7075529
+        run: |
+          chmod +x gradlew app/rs/build_rs.sh
+          ./gradlew assembleDebug --stacktrace
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: twoyi-optimized-apk
+          path: app/build/outputs/apk/debug/*.apk
