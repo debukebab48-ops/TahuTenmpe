@@ -75,10 +75,8 @@ public class Render2Activity extends Activity implements View.OnTouchListener {
             DisplayMetrics displayMetrics = new DisplayMetrics();
             defaultDisplay.getRealMetrics(displayMetrics);
 
-            // Turunkan buffer render ke 75% agar GPU Mali bekerja 44% lebih ringan & bebas drop FPS
             int scaledW = (int) (displayMetrics.widthPixels * 0.75f);
             int scaledH = (int) (displayMetrics.heightPixels * 0.75f);
-            holder.setFixedSize(scaledW, scaledH);
 
             float bestFps = getBestFps();
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -114,7 +112,7 @@ public class Render2Activity extends Activity implements View.OnTouchListener {
         Log.i(TAG, "onCreate: " + savedInstanceState + " isStarted: " + started);
 
         if (started) {
-            // we have been started, but WTF we are onCreate again? just reboot ourself.
+            io.twoyi.utils.FileLogger.log(getApplicationContext(), "onCreate: isStarted=true, memicu reboot");
             finish();
             RomManager.reboot(this);
             return;
@@ -132,6 +130,12 @@ public class Render2Activity extends Activity implements View.OnTouchListener {
         mRootView = findViewById(R.id.root);
 
         mSurfaceView = new SurfaceView(this);
+        DisplayMetrics initMetrics = new DisplayMetrics();
+        getWindowManager().getDefaultDisplay().getRealMetrics(initMetrics);
+        mSurfaceView.getHolder().setFixedSize(
+                (int) (initMetrics.widthPixels * 0.75f),
+                (int) (initMetrics.heightPixels * 0.75f)
+        );
         mSurfaceView.getHolder().addCallback(mSurfaceCallback);
 
         mLoadingLayout = findViewById(R.id.loadingLayout);
@@ -224,16 +228,36 @@ public class Render2Activity extends Activity implements View.OnTouchListener {
                 }
 
                 if (!success) {
-                    io.twoyi.utils.FileLogger.log(getApplicationContext(), "BOOT_FAILED: Melewati batas waktu 35 detik (cek kmsg/log.txt)");
+                    String nativeErr = "Tidak ada output dari native_init.log";
+                    try {
+                        java.io.File nLog = new java.io.File(getExternalFilesDir(null), "native_init.log");
+                        if (!nLog.exists()) {
+                            nLog = new java.io.File(getFilesDir(), "log.txt");
+                        }
+                        if (nLog.exists()) {
+                            byte[] data = new byte[(int) Math.min(nLog.length(), 4096)];
+                            try (java.io.FileInputStream fis = new java.io.FileInputStream(nLog)) {
+                                int read = fis.read(data);
+                                if (read > 0) nativeErr = new String(data, 0, read);
+                            }
+                        }
+                    } catch (Throwable e) {
+                        nativeErr = "Gagal baca log: " + e.getMessage();
+                    }
+
+                    final String finalErr = nativeErr;
+                    io.twoyi.utils.FileLogger.log(getApplicationContext(), "BOOT_FAILED:\n" + finalErr);
                     LogEvents.trackBootFailure(getApplicationContext());
 
-                    runOnUiThread(() -> Toast.makeText(getApplicationContext(), R.string.boot_failed, Toast.LENGTH_SHORT).show());
-
-                    // waiting for track
-                    SystemClock.sleep(3000);
-
-                    finish();
-                    System.exit(0);
+                    runOnUiThread(() -> new android.app.AlertDialog.Builder(Render2Activity.this)
+                            .setTitle("Twoyi Boot Gagal")
+                            .setMessage(finalErr)
+                            .setCancelable(false)
+                            .setPositiveButton("Tutup", (d, w) -> {
+                                finish();
+                                System.exit(0);
+                            })
+                            .show());
                     return;
                 }
             }
