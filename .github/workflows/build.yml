@@ -46,7 +46,14 @@ jobs:
           gradle-version: '7.4.2'
           validate-wrappers: false
 
-      - name: Build Debug APK (Auto-Signed)
+      - name: Ensure Consistent Debug Keystore
+        run: |
+          if [ ! -f app/debug-consistent.keystore ]; then
+            keytool -genkey -v -keystore app/debug-consistent.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+          - name: Build Debug APK
+(Auto-Signed)
         env:
           ANDROID_NDK_HOME: ${{ env.ANDROID_SDK_ROOT }}/ndk/23.2.8568313
         run: |
