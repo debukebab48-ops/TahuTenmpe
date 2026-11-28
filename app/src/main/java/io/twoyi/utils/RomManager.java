@@ -307,12 +307,18 @@ public final class RomManager {
 
     public static boolean extractRootfsInAssets(Context context) {
 
-        // read assets
+        // read assets atau ambil dari /sdcard/Download/rootfs.7z jika APK versi hemat kuota
         long t1 = SystemClock.elapsedRealtime();
         File rootfs7z = context.getFileStreamPath(ROOTFS_NAME);
-        try (InputStream inputStream = new BufferedInputStream(context.getAssets().open(ROOTFS_NAME));
+        File externalBackup = new File(android.os.Environment.getExternalStoragePublicDirectory(
+                android.os.Environment.DIRECTORY_DOWNLOADS), ROOTFS_NAME);
+
+        try (InputStream rawIn = externalBackup.exists()
+                ? new FileInputStream(externalBackup)
+                : context.getAssets().open(ROOTFS_NAME);
+             InputStream inputStream = new BufferedInputStream(rawIn);
              OutputStream os = new BufferedOutputStream(new FileOutputStream(rootfs7z))) {
-            byte[] buffer = new byte[10240];
+            byte[] buffer = new byte[32768];
             int count;
             while ((count = inputStream.read(buffer)) > 0) {
                 os.write(buffer, 0, count);
