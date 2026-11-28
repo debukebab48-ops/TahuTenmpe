@@ -32,7 +32,9 @@ jobs:
       - name: Fetch Prebuilt rootfs.7z & libloader.so from Official Release
         run: |
           mkdir -p temp_apk app/src/main/assets app/src/main/jniLibs/arm64-v8a
-          curl -L -o temp_apk/twoyi.apk "https://github.com/twoyi/twoyi/releases/download/v0.5.4/twoyi-v0.5.4-release.apk"
+          APK_URL=$(curl -s https://api.github.com/repos/twoyi/twoyi/releases/latest | grep -oE '"browser_download_url":\s*"[^"]+\.apk"' | head -n 1 | cut -d '"' -f 4)
+          echo "Downloading from: $APK_URL"
+          curl -fL -o temp_apk/twoyi.apk "$APK_URL"
           unzip -q temp_apk/twoyi.apk -d temp_apk/extracted
           cp temp_apk/extracted/assets/rootfs.7z app/src/main/assets/
           cp temp_apk/extracted/assets/rom.ini app/src/main/assets/ || true
