@@ -16,6 +16,7 @@ use std::thread;
 use android_logger::Config;
 
 use std::fs::File;
+use std::io::Write;
 use std::os::unix::process::CommandExt;
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -96,18 +97,21 @@ pub fn renderer_init(
         });
 
         let loader_path: String = env.get_string(loader.into()).unwrap().into();
-        // Ambil direktori data aplikasi secara dinamis dari lokasi loader64
-        let data_dir = Path::new(&loader_path)
-            .parent()
-            .unwrap_or_else(|| Path::new("/data/data/io.twoyi"));
+        // Gunakan /data/user/0/io.twoyi (lokasi asli context.getDataDir() tempat rootfs diekstrak)
+        let data_dir = if Path::new("/data/user/0/io.twoyi/rootfs").exists() {
+            Path::new("/data/user/0/io.twoyi")
+        } else {
+            Path::new("/data/data/io.twoyi")
+        };
         let working_dir = data_dir.join("rootfs");
         let ext_log = Path::new("/sdcard/Android/data/io.twoyi/files/native_init.log");
-        let outputs = File::create(ext_log)
+        let mut outputs = File::create(ext_log)
             .unwrap_or_else(|_| File::create(data_dir.join("log.txt")).unwrap());
+        let _ = writeln!(outputs, "Starting ./init in: {:?}", working_dir);
         let errors = outputs.try_clone().unwrap();
 
         let mut cmd = Command::new("./init");
-        cmd.current_dir(working_dir)
+        cmd.current_dir(&working_dir)
             .env("TYLOADER", loader_path)
             .stdout(Stdio::from(outputs))
             .stderr(Stdio::from(errors));
@@ -125,7 +129,23 @@ pub fn renderer_init(
             });
         }
 
-        let _ = cmd.spawn();
+        match cmd.spawn() {
+            Ok(mut child) => {
+                info!("init spawned with PID: {}", child.id());
+                thread::spawn(move || {
+                    match child.wait() {
+                        Ok(status) => error!("init exited unexpectedly with status: {}", status),
+                        Err(e) => error!("init wait error: {:?}", e),
+                    }
+                });
+            }
+            Err(e) => {
+                error!("FAILED to spawn ./init in {:?}: {:?}", working_dir, e);
+                if let Ok(mut f) = File::options().append(true).open(ext_log) {
+                    let _ = writeln!(f, "SPAWN ERROR: {:?}", e);
+                }
+            }
+        }
     }
 }
 
