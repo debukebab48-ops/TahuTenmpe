@@ -19,6 +19,7 @@
 package io.twoyi;
 
 import android.app.Activity;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.util.DisplayMetrics;
@@ -74,19 +75,29 @@ public class Render2Activity extends Activity implements View.OnTouchListener {
             DisplayMetrics displayMetrics = new DisplayMetrics();
             defaultDisplay.getRealMetrics(displayMetrics);
 
-            float xdpi = displayMetrics.xdpi;
-            float ydpi = displayMetrics.ydpi;
+            // Turunkan buffer render ke 75% agar GPU Mali bekerja 44% lebih ringan & bebas drop FPS
+            int scaledW = (int) (displayMetrics.widthPixels * 0.75f);
+            int scaledH = (int) (displayMetrics.heightPixels * 0.75f);
+            holder.setFixedSize(scaledW, scaledH);
 
-            Renderer.init(surface, RomManager.getLoaderPath(getApplicationContext()), xdpi, ydpi, (int) getBestFps());
+            float bestFps = getBestFps();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                surface.setFrameRate(bestFps, Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE);
+            }
 
-            Log.i(TAG, "surfaceCreated");
+            float xdpi = displayMetrics.xdpi * 0.75f;
+            float ydpi = displayMetrics.ydpi * 0.75f;
+
+            Renderer.init(surface, RomManager.getLoaderPath(getApplicationContext()), xdpi, ydpi, (int) bestFps);
+
+            Log.i(TAG, "surfaceCreated scaled: " + scaledW + "x" + scaledH + " @" + bestFps + "fps");
         }
 
         @Override
         public void surfaceChanged(@NonNull SurfaceHolder holder, int format, int width, int height) {
             Surface surface = holder.getSurface();
-            Renderer.resetWindow(surface, 0, 0, mSurfaceView.getWidth(), mSurfaceView.getHeight());
-            Log.i(TAG, "surfaceChanged: " + mSurfaceView.getWidth() + "x" + mSurfaceView.getHeight());
+            Renderer.resetWindow(surface, 0, 0, width, height);
+            Log.i(TAG, "surfaceChanged: " + width + "x" + height);
         }
 
         @Override
@@ -206,7 +217,7 @@ public class Render2Activity extends Activity implements View.OnTouchListener {
             if (true) {
                 boolean success = false;
                 try {
-                    success = TwoyiStatusManager.getInstance().waitBoot(15, TimeUnit.SECONDS);
+                    success = TwoyiStatusManager.getInstance().waitBoot(35, TimeUnit.SECONDS);
                 } catch (Throwable ignored) {
                 }
 
@@ -245,7 +256,10 @@ public class Render2Activity extends Activity implements View.OnTouchListener {
 
     @Override
     public boolean onTouch(View v, MotionEvent event) {
-        Renderer.handleTouch(event);
+        MotionEvent scaledEvent = MotionEvent.obtain(event);
+        scaledEvent.setLocation(event.getX() * 0.75f, event.getY() * 0.75f);
+        Renderer.handleTouch(scaledEvent);
+        scaledEvent.recycle();
         return true;
     }
 
@@ -265,18 +279,7 @@ public class Render2Activity extends Activity implements View.OnTouchListener {
     }
 
     private float getBestFps() {
-        WindowManager windowManager = getWindowManager();
-        Display defaultDisplay = windowManager.getDefaultDisplay();
-        Display.Mode[] supportedModes = defaultDisplay.getSupportedModes();
-        float fps = 45;
-        for (Display.Mode supportedMode : supportedModes) {
-            float refreshRate = supportedMode.getRefreshRate();
-            if (refreshRate > fps) {
-                // fps = refreshRate;
-            }
-        }
-
-        Log.w(TAG, "current fps: " + fps);
-        return fps;
+        // Kunci di 60 FPS stabil agar sinkron VSync dan bebas frame-pacing stutter
+        return 60f;
     }
 }
