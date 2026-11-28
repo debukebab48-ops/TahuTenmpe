@@ -1,4 +1,4 @@
-name: Build Twoyi Custom APK
+name: Build Twoyi Optimized APK
 
 on:
   push:
@@ -19,32 +19,54 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Set up Android SDK & NDK r23b
+      - name: Set up Android SDK
         uses: android-actions/setup-android@v3
-        with:
-          packages: 'platforms;android-31 build-tools;30.0.3 ndk;23.2.8568313'
 
-      - name: Install Rust & cargo-xdk
+      - name: Install Android NDK & Rust Target (arm64-v8a)
         run: |
+          sdkmanager "ndk;25.2.9519653" "cmake;3.22.1"
           rustup target add aarch64-linux-android
-          cargo install cargo-xdk
 
-      - name: Fetch rom.ini & libloader.so Only (Skinny APK ~10MB)
+      - name: Cache Gradle & Cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.cargo/registry
+            ~/.cargo/git
+            app/rs/target
+          key: ${{ runner.os }}-twoyi-${{ hashFiles('**/*.gradle*', '**/Cargo.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-twoyi-
+
+      - name: Build Native Rust Library (libtwoyi.so)
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/25.2.9519653"
+          export PATH="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin:$PATH"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="aarch64-linux-android27-clang"
+          export CC_aarch64_linux_android="aarch64-linux-android27-clang"
+          export AR_aarch64_linux_android="llvm-ar"
+          cd app/rs
+          cargo build --release --target aarch64-linux-android
+          cd ../..
+          mkdir -p app/src/main/jniLibs/arm64-v8a
+          cp app/rs/target/aarch64-linux-android/release/libtwoyi.so app/src/main/jniLibs/arm64-v8a/
+
+      - name: Fetch Prebuilt rootfs.7z & libloader.so from Official Release
         run: |
           mkdir -p temp_apk app/src/main/assets app/src/main/jniLibs/arm64-v8a
           APK_URL="https://github.com/twoyi/twoyi/releases/download/0.5.4/twoyi_0.5.4-03211927-release.apk"
           echo "Downloading from: $APK_URL"
           curl -fL -o temp_apk/twoyi.apk "$APK_URL"
           unzip -q temp_apk/twoyi.apk -d temp_apk/extracted
+
+          # === UNTUK BUILD KE-2 DST (HEMAT KUOTA ~7MB), BERI TANDA '#' DI DEPAN BARIS BAWAH INI ===
+          cp temp_apk/extracted/assets/rootfs.7z app/src/main/assets/
+
           cp temp_apk/extracted/assets/rom.ini app/src/main/assets/ || true
           cp temp_apk/extracted/lib/arm64-v8a/libloader.so app/src/main/jniLibs/arm64-v8a/
           rm -rf temp_apk
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '7.4.2'
-          validate-wrappers: false
 
       - name: Ensure Consistent Debug Keystore
         run: |
@@ -52,16 +74,12 @@ jobs:
             keytool -genkey -v -keystore app/debug-consistent.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-          - name: Build Debug APK
-(Auto-Signed)
-        env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_SDK_ROOT }}/ndk/23.2.8568313
+      - name: Build Debug APK
         run: |
-          find "$ANDROID_NDK_HOME" -name "libunwind.a" -execdir bash -c 'echo "INPUT(-lunwind)" > libgcc.a' \;
-          chmod +x app/rs/build_rs.sh
-          gradle assembleDebug --stacktrace
+          chmod +x gradlew
+          ./gradlew assembleDebug
 
-      - name: Upload APK Artifact
+      - name: Upload Optimized APK
         uses: actions/upload-artifact@v4
         with:
           name: twoyi-optimized-apk
