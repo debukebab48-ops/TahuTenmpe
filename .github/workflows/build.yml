@@ -72,7 +72,6 @@ jobs:
           ro.sys.fw.bg_apps_limit=0
           dalvik.vm.dex2oat-threads=1
           dalvik.vm.boot-dex2oat-threads=1
-          ro.hardware.egl=mali
           debug.egl.hw=1
           debug.sf.hw=1
           persist.sys.ui.hw=1
@@ -83,6 +82,9 @@ jobs:
           EOF
 
           cd ../../..
+
+          # Buka izin baca semua file agar 7z tidak kena Permission denied saat repack
+          chmod -R u+r temp_rootfs/rootfs
 
           # Kompres ulang rootfs.7z dengan mempertahankan symlink (-snl) & kompresi cepat (-mx=5)
           cd temp_rootfs
