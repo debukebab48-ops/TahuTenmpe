@@ -101,8 +101,9 @@ pub fn renderer_init(
             .parent()
             .unwrap_or_else(|| Path::new("/data/data/io.twoyi"));
         let working_dir = data_dir.join("rootfs");
-        let log_path = data_dir.join("log.txt");
-        let outputs = File::create(log_path).unwrap();
+        let ext_log = Path::new("/sdcard/Android/data/io.twoyi/files/native_init.log");
+        let outputs = File::create(ext_log)
+            .unwrap_or_else(|_| File::create(data_dir.join("log.txt")).unwrap());
         let errors = outputs.try_clone().unwrap();
 
         let mut cmd = Command::new("./init");
